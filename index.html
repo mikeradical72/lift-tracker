@@ -194,6 +194,8 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
 .rt.done .tm b,.rt.done .tm span{color:var(--accentInk)}
 .rt.done .go{background:var(--accentInk);color:var(--accent)}
 @keyframes rtp{from{box-shadow:0 0 0 0 rgba(196,242,74,.6)}to{box-shadow:0 0 0 10px rgba(196,242,74,0)}}
+.rt .in.kick{animation:rtk .55s ease}
+@keyframes rtk{0%{box-shadow:0 0 0 0 rgba(196,242,74,.5)}35%{box-shadow:0 0 0 8px rgba(196,242,74,.3)}100%{box-shadow:0 10px 30px -10px rgba(0,0,0,.7)}}
 main{padding-bottom:calc(var(--sab) + 170px)}
 </style>
 </head>
@@ -462,10 +464,13 @@ function bindEditor(root,s,mode){
     if(t.dataset.energy){vib();const v=+t.dataset.energy;s.energy=s.energy===v?0:v;persist();$$('[data-energy]',root).forEach(b=>b.classList.toggle('on',+b.dataset.energy===s.energy));return;}
     if(t.dataset.done){
       vib();const[i,j]=t.dataset.done.split(':').map(Number);const x=s.entries[i].sets[j];const row=t.closest('.set');
-      if(!x.done){const wi=$('[data-k="w"]',row),ri=$('[data-k="r"]',row);
+      const marking=!x.done;
+      if(marking){const wi=$('[data-k="w"]',row),ri=$('[data-k="r"]',row);
         if(x.w===''&&n(wi.placeholder)>0){x.w=wi.placeholder;wi.value=x.w;}
         if(x.r===''&&n(ri.placeholder)>0){x.r=ri.placeholder;ri.value=x.r;}}
-      x.done=!x.done;row.classList.toggle('done',x.done);stampSet(x);markLogged();persist();refresh(root,s);return;
+      x.done=!x.done;row.classList.toggle('done',x.done);stampSet(x);markLogged();persist();refresh(root,s);
+      if(marking&&mode==='active')window.__restTimer&&window.__restTimer.start();
+      return;
     }
     if(t.dataset.addset){const i=+t.dataset.addset;const en=s.entries[i];const l=en.sets[en.sets.length-1];en.sets.push({w:'',r:'',done:false});persist();rerender();return;}
     if(t.dataset.rmset){const en=s.entries[+t.dataset.rmset];if(en.sets.length>1){en.sets.pop();persist();rerender();}return;}
@@ -658,7 +663,7 @@ window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='v
   try{const r=JSON.parse(localStorage.getItem(RK));if(r&&r.dur>=15&&r.dur<=1800)dur=r.dur;}catch(e){}
   const persist=()=>{try{localStorage.setItem(RK,JSON.stringify({dur,end:state==='run'?end:0}));}catch(e){}};
   try{const r=JSON.parse(localStorage.getItem(RK));if(r&&r.end>Date.now()){end=r.end;state='run';}}catch(e){}
-  const el=$('#rt'),T=$('#rtT'),L=$('#rtL'),G=$('#rtG');
+  const el=$('#rt'),inn=el.querySelector('.in'),T=$('#rtT'),L=$('#rtL'),G=$('#rtG');
   const fm=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+pad(s%60);};
   function beep(){try{if(!ac)return;const t=ac.currentTime;[0,.25,.5].forEach(o=>{const g=ac.createGain(),os=ac.createOscillator();os.type='sine';os.frequency.value=880;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.4,t+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t+o+.18);os.connect(g);g.connect(ac.destination);os.start(t+o);os.stop(t+o+.2);});}catch(e){}}
   function finish(){state='done';persist();if(!beeped){beeped=true;try{navigator.vibrate&&navigator.vibrate([300,120,300,120,300]);}catch(e){}beep();}}
@@ -673,6 +678,9 @@ window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='v
   }
   function unlock(){try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C();}if(ac&&ac.state==='suspended')ac.resume();
     if(ac){const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start(0);}}catch(e){}}
+  function pulse(){if(!inn)return;inn.classList.remove('kick');void inn.offsetWidth;inn.classList.add('kick');}
+  if(inn)inn.addEventListener('animationend',e=>{if(e.animationName==='rtk')inn.classList.remove('kick');});
+  function startRest(){unlock();end=Date.now()+dur*1000;state='run';beeped=false;persist();draw();pulse();}
   G.onclick=()=>{unlock();vib();
     if(state==='run'){left=Math.max(0,(end-Date.now())/1000);state='paused';}
     else if(state==='paused'){end=Date.now()+left*1000;state='run';}
@@ -686,7 +694,7 @@ window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='v
     persist();draw();}
   $('#rtM').onclick=()=>adj(-30);$('#rtP').onclick=()=>adj(30);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')draw();});
-  window.__restTimer={draw,get state(){return state;}};
+  window.__restTimer={draw,start:startRest,get state(){return state;},get remaining(){return state==='run'?(end-Date.now())/1000:state==='paused'?left:dur;}};
   draw();
 })();
 render();
