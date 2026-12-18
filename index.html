@@ -203,6 +203,8 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
 .rt .in.kick{animation:rtk .55s ease}
 @keyframes rtk{0%{box-shadow:0 0 0 0 rgba(196,242,74,.5)}35%{box-shadow:0 0 0 8px rgba(196,242,74,.3)}100%{box-shadow:0 10px 30px -10px rgba(0,0,0,.7)}}
 main{padding-bottom:calc(var(--sab) + 170px)}
+.rt{transform:translateZ(0);-webkit-transform:translateZ(0)}
+.rt .in{background:#14181e}
 body.kb .rt,body.kb nav.tabs{opacity:0;visibility:hidden;pointer-events:none}
 </style>
 </head>
@@ -675,8 +677,27 @@ $('#file').onchange=async e=>{
 };
 
 const isNumIn=e=>e&&e.matches&&e.matches('input:not([type=date]),textarea');
-document.addEventListener('focusin',e=>{if(isNumIn(e.target))document.body.classList.add('kb');});
-document.addEventListener('focusout',()=>setTimeout(()=>{if(!isNumIn(document.activeElement))document.body.classList.remove('kb');},60));
+// Hide the timer bar + tab bar only while the on-screen keyboard is actually open.
+// Focus alone is not enough: on phones an input can stay focused after the keyboard is dismissed
+// (e.g. by scrolling), which used to leave the timer hidden while scrolling around.
+let kbFull=Math.max(window.innerHeight,(window.visualViewport&&visualViewport.height)||0),kbFullW=window.innerWidth;
+function kbOpen(){
+  const vv=window.visualViewport;
+  if(vv&&Math.abs(vv.scale-1)>0.05)return false; // pinch-zoom is not a keyboard
+  const h=Math.min(window.innerHeight,vv?vv.height:Infinity);
+  return kbFull-h>150;
+}
+function syncKb(){
+  if(window.innerWidth!==kbFullW){kbFullW=window.innerWidth;kbFull=0;} // rotation: re-measure
+  const focused=isNumIn(document.activeElement);
+  if(!focused)kbFull=Math.max(kbFull,window.innerHeight,(window.visualViewport&&visualViewport.height)||0);
+  document.body.classList.toggle('kb',focused&&kbOpen());
+}
+document.addEventListener('focusin',()=>{syncKb();setTimeout(syncKb,350);});
+document.addEventListener('focusout',()=>setTimeout(syncKb,60));
+window.addEventListener('resize',syncKb);
+window.addEventListener('scroll',syncKb,{passive:true});
+if(window.visualViewport){visualViewport.addEventListener('resize',syncKb);visualViewport.addEventListener('scroll',syncKb);}
 window.addEventListener('scroll',()=>$('#top').classList.toggle('scrolled',window.scrollY>4),{passive:true});
 const flushPending=()=>{clearTimeout(saveT);if(S.active&&tab==='today'){autoClose();syncLive();}save();};
 window.addEventListener('pagehide',flushPending);
