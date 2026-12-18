@@ -683,21 +683,74 @@ window.addEventListener('pagehide',flushPending);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPending();});
 window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='today'&&!document.activeElement.matches('input,textarea'))render();});
 
-/* ---------- timer sounds (Web Audio, generated; own AudioContext shared with rest timer) ---------- */
+/* ---------- timer sounds: loud alarm that overrides other music (e.g. Spotify) ----------
+   iPhone/iPad (Safari + Audio Session API, iOS 16.4+): play through Web Audio and switch
+     navigator.audioSession.type to 'playback' just before the alarm. 'playback' is exclusive,
+     so iOS pauses other audio (Spotify) and ignores the silent switch. Afterwards the type goes
+     back to 'ambient', which mixes with other audio, so Spotify can be resumed.
+     Web Audio is used on iOS because an <audio> element can't start later without having been
+     played during a tap, and playing it on the tap would stop Spotify at the start of the rest.
+   Android / others: play the alarm through an <audio> element (generated WAV). Media elements
+     take audio focus, which pauses or ducks Spotify and gives it back when the alarm ends.
+     Chrome allows this later play() because the page was tapped earlier. The element is never
+     played during the unlock tap, so Spotify keeps playing through the rest.
+   Fallback: Web Audio tones. ---------- */
 function soundOn(){return S.sound!==false;}
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const HAS_SESSION=!!(navigator.audioSession&&'type' in navigator.audioSession);
 let LAC=null;
+function setSession(t){try{if(HAS_SESSION)navigator.audioSession.type=t;}catch(e){}}
 function lac(){try{if(!LAC){const C=window.AudioContext||window.webkitAudioContext;if(C)LAC=new C();}if(LAC&&LAC.state==='suspended')LAC.resume();
   if(LAC){const b=LAC.createBuffer(1,1,22050),s=LAC.createBufferSource();s.buffer=b;s.connect(LAC.destination);s.start(0);}}catch(e){}return LAC;}
-// unlock iPhone audio on the first tap anywhere
+// unlock iPhone audio on the first tap anywhere (Web Audio only: does not touch other music)
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!LAC||LAC.state!=='running')lac();},{capture:true,passive:true}));
-function tones(list,vol){try{const ac=LAC;if(!ac)lac();if(!LAC)return;const t=LAC.currentTime+.02;
-  list.forEach(([o,f,d])=>{const g=LAC.createGain(),os=LAC.createOscillator();os.type='sine';os.frequency.value=f;
-    g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(vol,t+o+.015);g.gain.exponentialRampToValueAtTime(.0001,t+o+d);
-    os.connect(g);g.connect(LAC.destination);os.start(t+o);os.stop(t+o+d+.02);
-    const h=LAC.createOscillator(),hg=LAC.createGain();h.type='triangle';h.frequency.value=f*2;hg.gain.setValueAtTime(.0001,t+o);hg.gain.exponentialRampToValueAtTime(vol*.25,t+o+.015);hg.gain.exponentialRampToValueAtTime(.0001,t+o+d);h.connect(hg);hg.connect(LAC.destination);h.start(t+o);h.stop(t+o+d+.02);});}catch(e){}}
-// three rising notes: 2:00 alert
-function alert2Sound(){if(!soundOn())return;tones([[0,784,.16],[.2,988,.16],[.4,1319,.32]],.5);}
-window.__liftSound={unlock:lac,test:()=>{if(soundOn())alert2Sound();},get ctx(){return LAC;}};
+
+// alarm pattern: [start s, freq Hz, length s]; three bursts of three punchy beeps (~2.3 s)
+const ALARM=(()=>{const a=[];[0,.8,1.6].forEach(b=>{[0,.17,.34].forEach((o,i)=>a.push([b+o,i===2?1760:1320,.13]));});return a;})();
+const ALARM_LEN=2.35;
+function alarmSample(t){ // one sample of the alarm at time t (s), crisp harmonics, fast attack/decay
+  let v=0;
+  for(const [o,f,d] of ALARM){const x=t-o;if(x<0||x>d)continue;
+    const env=Math.min(1,x/.004)*Math.min(1,(d-x)/.02);
+    const ph=2*Math.PI*f*x;
+    v+=env*(Math.sin(ph)+.45*Math.sin(2*ph)+.25*Math.sin(3*ph)+.12*Math.sin(4*ph));}
+  return v;}
+function alarmPCM(sr){const n=Math.ceil(ALARM_LEN*sr),out=new Float32Array(n);let pk=0;
+  for(let i=0;i<n;i++){out[i]=alarmSample(i/sr);pk=Math.max(pk,Math.abs(out[i]));}
+  const g=pk?0.97/pk:1;for(let i=0;i<n;i++)out[i]*=g;return out;}
+let alarmURL=null,alarmEl=null,alarmBuf=null,releaseT=null;
+function alarmWavURL(){if(alarmURL)return alarmURL;const sr=44100,pcm=alarmPCM(sr),n=pcm.length;
+  const buf=new ArrayBuffer(44+n*2),dv=new DataView(buf),ws=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
+  ws(0,'RIFF');dv.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,'data');dv.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)dv.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,pcm[i]))*32767),true);
+  alarmURL=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));return alarmURL;}
+function releaseSession(){clearTimeout(releaseT);releaseT=setTimeout(()=>setSession('ambient'),300);}
+const LOG=window.__liftSoundLog=[];
+function playWebAudioAlarm(exclusive){
+  try{const ac=lac();if(!ac)return false;
+    if(!alarmBuf||alarmBuf.sampleRate!==ac.sampleRate){alarmBuf=ac.createBuffer(1,Math.ceil(ALARM_LEN*ac.sampleRate),ac.sampleRate);alarmBuf.getChannelData(0).set(alarmPCM(ac.sampleRate));}
+    if(exclusive){clearTimeout(releaseT);setSession('playback');}
+    const s=ac.createBufferSource();s.buffer=alarmBuf;s.connect(ac.destination);
+    if(exclusive)s.onended=releaseSession;
+    s.start(ac.currentTime+.02);
+    if(exclusive)releaseT=setTimeout(()=>setSession('ambient'),(ALARM_LEN+1)*1000);
+    LOG.push({path:exclusive?'webaudio+playback-session':'webaudio',session:HAS_SESSION?navigator.audioSession.type:null});
+    return true;}catch(e){return false;}}
+function playMediaAlarm(){
+  try{if(!alarmEl){alarmEl=new Audio();alarmEl.preload='auto';alarmEl.setAttribute('playsinline','');alarmEl.src=alarmWavURL();}
+    alarmEl.currentTime=0;const p=alarmEl.play();
+    LOG.push({path:'audio-element'});
+    if(p&&p.catch)p.catch(()=>{LOG.push({path:'audio-element-rejected'});playWebAudioAlarm(IS_IOS&&HAS_SESSION);});
+    return true;}catch(e){return false;}}
+// kind: 'alarm' (rest alerts, test sound) 
+function playAlarm(){if(!soundOn())return;
+  if(IS_IOS){if(!playWebAudioAlarm(HAS_SESSION))playMediaAlarm();}
+  else if(!playMediaAlarm())playWebAudioAlarm(false);}
+function alert2Sound(){playAlarm();}
+window.__liftSound={unlock:lac,test:()=>{playAlarm();},prepare:()=>{try{alarmWavURL();}catch(e){}},
+  get ctx(){return LAC;},get ios(){return IS_IOS;},get session(){return HAS_SESSION;},get el(){return alarmEl;}};
+try{setTimeout(()=>{try{alarmWavURL();}catch(e){}},1500);}catch(e){}
 
 /* ---------- rest timer (own key; does not touch workout data) ---------- */
 (function(){
@@ -710,7 +763,7 @@ window.__liftSound={unlock:lac,test:()=>{if(soundOn())alert2Sound();},get ctx(){
   try{const r=JSON.parse(localStorage.getItem(RK));if(r&&r.end>Date.now()){end=r.end;state='run';a2=!!r.a2;runStart=r.runStart||0;runLen=r.runLen||0;}}catch(e){}
   const el=$('#rt'),inn=el.querySelector('.in'),T=$('#rtT'),L=$('#rtL'),G=$('#rtG');
   const fm=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+pad(s%60);};
-  function beep(){try{if(!soundOn())return;const ac=LAC;const t=ac.currentTime;[0,.25,.5].forEach(o=>{const g=ac.createGain(),os=ac.createOscillator();os.type='sine';os.frequency.value=880;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.4,t+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t+o+.18);os.connect(g);g.connect(ac.destination);os.start(t+o);os.stop(t+o+.2);});}catch(e){}}
+  function beep(){playAlarm();} // rest-end alert uses the same override alarm
   function finish(){state='done';persist();if(!beeped){beeped=true;window.__liftAlert.countEnd++;if(!(runLen>=T2-0.5&&runLen<=T2+0.5)){try{navigator.vibrate&&navigator.vibrate([300,120,300,120,300]);}catch(e){}beep();}}}
   // 2:00 alert, once per rest run:
   //  - rest longer than 2:00: when the countdown display reaches 2:00;
