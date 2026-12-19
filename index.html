@@ -249,7 +249,7 @@ body.kb nav.tabs{opacity:0;visibility:hidden;pointer-events:none}
 <script>
 'use strict';
 const KEY='liftapp.v1';
-const DEFAULT_EX=['Incline Press','Squat','Lat Pulldown','Lying Tricep Extension','Seated Bicep Curl','Shoulder Press','Ab Crunch'];
+const DEFAULT_EX=['Incline Press','Squat','Lat Pulldown','Lying Tricep Extension','Seated Bicep Curl','Shoulder Press','Ab Crunch','Pec Fly','Leg Extension','Reverse Fly','Airplanes','Preacher Curls'];
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-5);
@@ -271,11 +271,83 @@ const I={
 };
 
 /* ---------- state ---------- */
-function fresh(){return{v:3,exercises:DEFAULT_EX.map(n=>({id:uid(),name:n})),schedule:[false,true,false,true,false,true,false],sessions:[],active:null};}
+function fresh(){return{v:4,exercises:DEFAULT_EX.map(n=>({id:uid(),name:n})),schedule:[false,true,false,true,false,true,false],sessions:[],active:null};}
 function wdOf(ds){const[y,m,d]=String(ds).split('-').map(Number);return new Date(y,m-1,d).getDay();}
+/* Merge exercises that differ only by spelling/plural (e.g. "Leg Extension" vs "Leg Extensions"). Lossless: every logged set is kept. */
+function mergeDupExercises(s,exKey,allS){
+  const groups=new Map(); // key -> {list:[exercises], ids:Set, names:[first-seen names]}
+  const G=k=>{if(!groups.has(k))groups.set(k,{list:[],ids:new Set(),names:[]});return groups.get(k);};
+  for(const e of s.exercises){if(!e||typeof e!=='object')continue;const k=exKey(e.name);if(!k)continue;const g=G(k);g.list.push(e);g.ids.add(e.id);g.names.push(String(e.name).trim().replace(/\s+/g,' '));}
+  const sess=allS();
+  for(const x of sess){if(!Array.isArray(x.entries))continue;for(const e of x.entries){if(!e||typeof e!=='object')continue;const k=exKey(e.name);if(!k)continue;const g=G(k);if(e.exId!=null)g.ids.add(e.exId);g.names.push(String(e.name).trim().replace(/\s+/g,' '));}}
+  const preset=new Map(DEFAULT_EX.map(nm=>[exKey(nm),nm]));
+  const canon=new Map(),idMap=new Map();
+  for(const [k,g] of groups){
+    const name=preset.get(k)||g.names[0];
+    const keep=g.list[0];
+    const id=keep?keep.id:[...g.ids][0];
+    canon.set(k,{id,name});
+    for(const i of g.ids)if(i!==id)idMap.set(i,k);
+  }
+  // drop duplicate list entries, apply canonical spelling
+  const kept=[];const seenK=new Set();
+  for(const e of s.exercises){const k=e&&typeof e==='object'?exKey(e.name):'';if(k&&canon.has(k)){if(seenK.has(k))continue;seenK.add(k);e.name=canon.get(k).name;}kept.push(e);}
+  s.exercises=kept;
+  const listed=new Set(s.exercises.map(e=>e&&e.id));
+  const num=v=>{const q=parseFloat(String(v??'').replace(',','.'));return isFinite(q)?q:0;};const logged=x=>x&&(num(x.w)>0||num(x.r)>0||x.done||x.t); // local: n() is declared later
+  for(const x of sess){
+    if(!Array.isArray(x.entries))continue;
+    const out=[],pos=new Map();
+    for(const e of x.entries){
+      if(!e||typeof e!=='object'){out.push(e);continue;}
+      let k=exKey(e.name);
+      if((!k||!canon.has(k))&&idMap.has(e.exId))k=idMap.get(e.exId);
+      const c=canon.get(k);
+      if(c){
+        e.exId=c.id;e.name=c.name;
+        if(e.adhoc&&listed.has(c.id))delete e.adhoc;
+        if(pos.has(k)){ // same lift twice in one workout: fold this entry's sets/notes into the first
+          const f=pos.get(k);
+          const fs=Array.isArray(f.sets)?f.sets:[],es=Array.isArray(e.sets)?e.sets:[];
+          const fl=fs.filter(logged),el=es.filter(logged);
+          f.sets=(fl.length||el.length)?fl.concat(el):fs.concat(es);
+          const a=String(f.notes||'').trim(),b=String(e.notes||'').trim();
+          f.notes=a&&b&&a!==b?a+'\n'+b:(a||b);
+          continue;
+        }
+        pos.set(k,e);
+      }
+      out.push(e);
+    }
+    x.entries=out;
+  }
+}
 function migrate(s){s.sessions=s.sessions||[];s.schedule=s.schedule||fresh().schedule;
   for(const x of s.sessions.concat(s.active?[s.active]:[]))if(typeof x.routine!=='number'||x.routine<0||x.routine>6)x.routine=wdOf(x.date);
-  s.v=Math.max(3,s.v||1);return s;}
+  // singular/plural-insensitive exercise key: trim, collapse spaces, lowercase, drop plural ending
+  const exKey=x=>{let k=String(x??'').trim().replace(/\s+/g,' ').toLowerCase();
+    if(/[^aeiou]ies$/.test(k))k=k.slice(0,-3)+'y';
+    else if(/(ches|shes|sses|xes|zes)$/.test(k))k=k.slice(0,-2);
+    else if(/[^s]s$/.test(k))k=k.slice(0,-1);
+    return k;};
+  const allS=()=>s.sessions.concat(s.active&&!s.sessions.includes(s.active)?[s.active]:[]);
+  if((s.v||1)<4){ // one-time: add new preset lifts (and to today's open workout)
+    const NEW=['Pec Fly','Leg Extension','Reverse Fly','Airplanes','Preacher Curls'];
+    const have=new Set(s.exercises.map(e=>exKey(e.name)));
+    for(const nm of NEW)if(!have.has(exKey(nm))){s.exercises.push({id:uid(),name:nm});have.add(exKey(nm));}
+    const td=new Date(),tds=td.getFullYear()+'-'+String(td.getMonth()+1).padStart(2,'0')+'-'+String(td.getDate()).padStart(2,'0');
+    const a=s.active;
+    if(a&&Array.isArray(a.entries)&&a.date===tds){
+      const targets=[a].concat(s.sessions.filter(x=>x!==a&&x.id===a.id&&Array.isArray(x.entries)));
+      for(const t of targets)for(const nm of NEW){
+        const ex=s.exercises.find(e=>exKey(e.name)===exKey(nm));if(!ex)continue;
+        if(t.entries.some(e=>e.exId===ex.id||exKey(e.name)===exKey(nm)))continue;
+        t.entries.push({exId:ex.id,name:ex.name,sets:[{w:'',r:'',done:false},{w:'',r:'',done:false},{w:'',r:'',done:false}],notes:''});
+      }
+    }
+  }
+  mergeDupExercises(s,exKey,allS);
+  s.v=Math.max(4,s.v||1);return s;}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.exercises))return migrate(s);}catch(e){}return fresh();}
 let S=load();
 /* ---------- autosave: the workout is the day's session; no Finish step ---------- */
