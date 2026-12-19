@@ -704,18 +704,19 @@ window.addEventListener('pagehide',flushPending);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPending();});
 window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&tab==='today'&&!document.activeElement.matches('input,textarea'))render();});
 
-/* ---------- timer sounds: loud alarm that overrides other music (e.g. Spotify) ----------
-   iPhone/iPad (Safari + Audio Session API, iOS 16.4+): play through Web Audio and switch
-     navigator.audioSession.type to 'playback' just before the alarm. 'playback' is exclusive,
-     so iOS pauses other audio (Spotify) and ignores the silent switch. Afterwards the type goes
-     back to 'ambient', which mixes with other audio, so Spotify can be resumed.
+/* ---------- timer sounds: warm chime that plays over other music (e.g. Spotify) without stopping it ----------
+   iPhone/iPad (Safari + Audio Session API, iOS 16.4+): play through Web Audio with
+     navigator.audioSession.type = 'transient'. In WebKit 'transient' maps to the iOS "ambient"
+     category, which mixes with other audio, so Spotify keeps playing and never needs a play tap.
+     (iOS gives web pages no way to duck other apps: 'playback' pauses them, 'transient-solo' maps
+     to solo-ambient, which also interrupts them. 'transient' obeys the silent switch.)
      Web Audio is used on iOS because an <audio> element can't start later without having been
      played during a tap, and playing it on the tap would stop Spotify at the start of the rest.
-   Android / others: play the alarm through an <audio> element (generated WAV). Media elements
-     take audio focus, which pauses or ducks Spotify and gives it back when the alarm ends.
-     Chrome allows this later play() because the page was tapped earlier. The element is never
-     played during the unlock tap, so Spotify keeps playing through the rest.
-   Fallback: Web Audio tones. ---------- */
+   Android / others: play the chime through an <audio> element (generated WAV, < 5 s). Chrome on
+     Android treats media under 5 s as transient and asks for "transient may duck" audio focus,
+     so Spotify dips in volume and comes back up when the chime ends.
+     The element is never played during the unlock tap, so Spotify keeps playing through the rest.
+   Fallback: Web Audio. ---------- */
 function soundOn(){return S.sound!==false;}
 const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const HAS_SESSION=!!(navigator.audioSession&&'type' in navigator.audioSession);
@@ -726,50 +727,47 @@ function lac(){try{if(!LAC){const C=window.AudioContext||window.webkitAudioConte
 // unlock iPhone audio on the first tap anywhere (Web Audio only: does not touch other music)
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!LAC||LAC.state!=='running')lac();},{capture:true,passive:true}));
 
-// alarm pattern: [start s, freq Hz, length s]; three bursts of three punchy beeps (~2.3 s)
-const ALARM=(()=>{const a=[];[0,.8,1.6].forEach(b=>{[0,.17,.34].forEach((o,i)=>a.push([b+o,i===2?1760:1320,.13]));});return a;})();
-const ALARM_LEN=2.35;
-function alarmSample(t){ // one sample of the alarm at time t (s), crisp harmonics, fast attack/decay
+// chime: [start s, freq Hz] gentle rising C5 - E5 - G5 bell notes, soft attack, smooth decay (~1.7 s)
+const CHIME=[[0,523.25],[.32,659.25],[.64,783.99]];
+const CHIME_LEN=1.7,NOTE_LEN=1.06,ATTACK=.025,DECAY=.32;
+function alarmSample(t){
   let v=0;
-  for(const [o,f,d] of ALARM){const x=t-o;if(x<0||x>d)continue;
-    const env=Math.min(1,x/.004)*Math.min(1,(d-x)/.02);
+  for(const [o,f] of CHIME){const x=t-o;if(x<0||x>NOTE_LEN)continue;
+    const env=(x<ATTACK?Math.sin(Math.PI/2*x/ATTACK):Math.exp(-(x-ATTACK)/DECAY))*Math.min(1,(NOTE_LEN-x)/.08);
     const ph=2*Math.PI*f*x;
-    v+=env*(Math.sin(ph)+.45*Math.sin(2*ph)+.25*Math.sin(3*ph)+.12*Math.sin(4*ph));}
+    // fundamental plus a soft octave and a quiet bell partial that fades quickly
+    v+=env*(Math.sin(ph)+.18*Math.sin(2*ph))+env*env*.06*Math.sin(2.76*ph);}
   return v;}
-function alarmPCM(sr){const n=Math.ceil(ALARM_LEN*sr),out=new Float32Array(n);let pk=0;
+function alarmPCM(sr){const n=Math.ceil(CHIME_LEN*sr),out=new Float32Array(n);let pk=0;
   for(let i=0;i<n;i++){out[i]=alarmSample(i/sr);pk=Math.max(pk,Math.abs(out[i]));}
-  const g=pk?0.97/pk:1;for(let i=0;i<n;i++)out[i]*=g;return out;}
-let alarmURL=null,alarmEl=null,alarmBuf=null,releaseT=null;
+  const g=pk?0.9/pk:1;for(let i=0;i<n;i++)out[i]*=g;return out;}
+let alarmURL=null,alarmEl=null,alarmBuf=null;
 function alarmWavURL(){if(alarmURL)return alarmURL;const sr=44100,pcm=alarmPCM(sr),n=pcm.length;
   const buf=new ArrayBuffer(44+n*2),dv=new DataView(buf),ws=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
   ws(0,'RIFF');dv.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
   dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ws(36,'data');dv.setUint32(40,n*2,true);
   for(let i=0;i<n;i++)dv.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,pcm[i]))*32767),true);
   alarmURL=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));return alarmURL;}
-function releaseSession(){clearTimeout(releaseT);releaseT=setTimeout(()=>setSession('ambient'),300);}
 const LOG=window.__liftSoundLog=[];
-function playWebAudioAlarm(exclusive){
+function playWebAudioAlarm(){
   try{const ac=lac();if(!ac)return false;
-    if(!alarmBuf||alarmBuf.sampleRate!==ac.sampleRate){alarmBuf=ac.createBuffer(1,Math.ceil(ALARM_LEN*ac.sampleRate),ac.sampleRate);alarmBuf.getChannelData(0).set(alarmPCM(ac.sampleRate));}
-    if(exclusive){clearTimeout(releaseT);setSession('playback');}
+    if(!alarmBuf||alarmBuf.sampleRate!==ac.sampleRate){alarmBuf=ac.createBuffer(1,Math.ceil(CHIME_LEN*ac.sampleRate),ac.sampleRate);alarmBuf.getChannelData(0).set(alarmPCM(ac.sampleRate));}
+    if(IS_IOS)setSession('transient'); // mix with other audio; never 'playback' (that pauses Spotify)
     const s=ac.createBufferSource();s.buffer=alarmBuf;s.connect(ac.destination);
-    if(exclusive)s.onended=releaseSession;
     s.start(ac.currentTime+.02);
-    if(exclusive)releaseT=setTimeout(()=>setSession('ambient'),(ALARM_LEN+1)*1000);
-    LOG.push({path:exclusive?'webaudio+playback-session':'webaudio',session:HAS_SESSION?navigator.audioSession.type:null});
+    LOG.push({path:IS_IOS&&HAS_SESSION?'webaudio+transient-session':'webaudio',session:HAS_SESSION?navigator.audioSession.type:null});
     return true;}catch(e){return false;}}
 function playMediaAlarm(){
   try{if(!alarmEl){alarmEl=new Audio();alarmEl.preload='auto';alarmEl.setAttribute('playsinline','');alarmEl.src=alarmWavURL();}
     alarmEl.currentTime=0;const p=alarmEl.play();
     LOG.push({path:'audio-element'});
-    if(p&&p.catch)p.catch(()=>{LOG.push({path:'audio-element-rejected'});playWebAudioAlarm(IS_IOS&&HAS_SESSION);});
+    if(p&&p.catch)p.catch(()=>{LOG.push({path:'audio-element-rejected'});playWebAudioAlarm();});
     return true;}catch(e){return false;}}
-// kind: 'alarm' (rest alerts, test sound) 
 function playAlarm(){if(!soundOn())return;
-  if(IS_IOS){if(!playWebAudioAlarm(HAS_SESSION))playMediaAlarm();}
-  else if(!playMediaAlarm())playWebAudioAlarm(false);}
+  if(IS_IOS){if(!playWebAudioAlarm())playMediaAlarm();}
+  else if(!playMediaAlarm())playWebAudioAlarm();}
 function alert2Sound(){playAlarm();}
-window.__liftSound={unlock:lac,test:()=>{playAlarm();},prepare:()=>{try{alarmWavURL();}catch(e){}},
+window.__liftSound={unlock:lac,test:()=>{playAlarm();},prepare:()=>{try{alarmWavURL();}catch(e){}},pcm:alarmPCM,
   get ctx(){return LAC;},get ios(){return IS_IOS;},get session(){return HAS_SESSION;},get el(){return alarmEl;}};
 try{setTimeout(()=>{try{alarmWavURL();}catch(e){}},1500);}catch(e){}
 
