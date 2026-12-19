@@ -170,46 +170,71 @@ textarea.inp{height:auto;min-height:46px;padding:12px 14px;resize:none;font-size
 .prline{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .prline:last-child{border-bottom:0}
 .prline .star{color:var(--gold);font-size:20px}
-.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 150px);transform:translate(-50%,20px);background:#e9edf2;color:#0b0d10;font-weight:700;font-size:14px;padding:10px 16px;border-radius:99px;opacity:0;transition:all .25s;z-index:60;pointer-events:none;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 84px);transform:translate(-50%,20px);background:#e9edf2;color:#0b0d10;font-weight:700;font-size:14px;padding:10px 16px;border-radius:99px;opacity:0;transition:all .25s;z-index:60;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .fade{animation:fade .25s ease}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .sp{height:8px}
 hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
 
-/* rest timer */
-.rt{transition:opacity .15s;position:fixed;left:0;right:0;bottom:calc(var(--sab) + 66px);z-index:29;padding:0 calc(var(--sar) + 12px) 0 calc(var(--sal) + 12px);pointer-events:none}
-.rt .in{max-width:640px;margin:0 auto;pointer-events:auto;display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--r);background:rgba(20,24,30,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line2);box-shadow:0 10px 30px -10px rgba(0,0,0,.7);transition:background .2s,border-color .2s}
-.rt .tm{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1}
-.rt .tm b{display:block;width:5ch;height:32px;text-align:center;font-size:32px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
-.rt .tm span{display:block;width:100%;height:10px;text-align:center;white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-top:3px}
-.rt .adj{width:46px;height:52px;border-radius:13px;background:var(--bg2);border:1px solid var(--line2);font-weight:800;font-size:13px;color:var(--muted)}
-.rt .go{height:56px;min-width:104px;padding:0 16px;border-radius:14px;font-weight:800;font-size:18px;background:var(--accent);color:var(--accentInk);box-shadow:0 6px 24px -8px rgba(196,242,74,.55)}
-.rt .rs{width:46px;height:52px;border-radius:13px;background:var(--bg2);border:1px solid var(--line2);color:var(--muted);display:grid;place-items:center}
-.rt .rs svg{width:20px;height:20px}
+/* pinned top stack: header + rest timer (timer sits in the header, next to the date) */
+.topstack{position:sticky;top:0;z-index:40;background:#0a0c0f;transform:translateZ(0);-webkit-transform:translateZ(0)}
+.top{position:relative;top:auto;z-index:auto;background:#0a0c0f;backdrop-filter:none;-webkit-backdrop-filter:none}
+.topl{min-width:0}
+.top>:first-child{padding-right:212px}
+.top>.hdet{padding-right:212px}
+.top>.hdet .back{margin-right:auto}
+.top h1{white-space:nowrap}
+.top .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topprs{display:inline-flex;vertical-align:middle;margin-left:6px}
+.topprs .chip{padding:2px 7px;font-size:11px}
+.hdet{display:flex;align-items:center;gap:10px;min-width:0}
+.hdet .sub{display:inline-flex}
+
+/* rest timer (compact, in the top header) */
+.rt{position:absolute;z-index:2;top:calc(var(--sat) + 7px);right:calc(var(--sar) + 12px);transition:opacity .15s}
+.rt .in{display:flex;align-items:center;gap:3px;padding:4px;border-radius:17px;background:#14181e;border:1px solid var(--line2);box-shadow:0 6px 20px -10px rgba(0,0,0,.7);transition:background .2s,border-color .2s}
+.rt .tm{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;padding:0 1px;min-width:0}
+.rt .tm b{display:block;text-align:center;font-size:25px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.rt .tm span{display:block;width:100%;text-align:center;white-space:nowrap;overflow:hidden;font-size:8.5px;line-height:1;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.rt .adj{width:26px;height:44px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);font-weight:800;font-size:19px;color:var(--muted)}
+.rt .go{height:44px;min-width:0;width:58px;padding:0 2px;border-radius:12px;font-weight:800;font-size:14px;background:var(--accent);color:var(--accentInk);box-shadow:0 6px 24px -8px rgba(196,242,74,.55)}
+.rt .rs{width:28px;height:44px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);color:var(--muted);display:grid;place-items:center}
+.rt .rs svg{width:17px;height:17px}
 .rt button:active{transform:scale(.95)}
 .rt.run .tm b{color:var(--accent)}
 .rt.paused .tm b{color:var(--gold)}
 .rt.done .in{background:var(--accent);border-color:transparent;animation:rtp .8s ease-in-out infinite alternate}
 .rt.done .tm b,.rt.done .tm span{color:var(--accentInk)}
 .rt.done .go{background:var(--accentInk);color:var(--accent)}
+.rt.done .adj,.rt.done .rs{color:var(--accentInk);border-color:rgba(14,20,5,.25);background:rgba(14,20,5,.08)}
 .rt .in.hit2{animation:rt2 1.6s ease}
-@keyframes rt2{0%,100%{background:rgba(20,24,30,.94);border-color:var(--line2)}15%,45%{background:#2b4a86;border-color:#6aa8ff}30%,60%{background:rgba(20,24,30,.94);border-color:#6aa8ff}}
+@keyframes rt2{0%,100%{background:#14181e;border-color:var(--line2)}15%,45%{background:#2b4a86;border-color:#6aa8ff}30%,60%{background:#14181e;border-color:#6aa8ff}}
 .sw{width:56px;height:32px;border-radius:99px;background:var(--bg2);border:1px solid var(--line2);position:relative;flex:none;transition:background .2s}
 .sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
 .sw.on{background:var(--accent);border-color:transparent}
 .sw.on i{transform:translateX(24px);background:var(--accentInk)}
 @keyframes rtp{from{box-shadow:0 0 0 0 rgba(196,242,74,.6)}to{box-shadow:0 0 0 10px rgba(196,242,74,0)}}
+.rt.done .in.hit2{animation-name:rt2d}
+@keyframes rt2d{0%,100%{background:var(--accent);border-color:transparent}15%,45%{background:#2b4a86;border-color:#6aa8ff}30%,60%{background:var(--accent);border-color:#6aa8ff}}
 .rt .in.kick{animation:rtk .55s ease}
-@keyframes rtk{0%{box-shadow:0 0 0 0 rgba(196,242,74,.5)}35%{box-shadow:0 0 0 8px rgba(196,242,74,.3)}100%{box-shadow:0 10px 30px -10px rgba(0,0,0,.7)}}
-main{padding-bottom:calc(var(--sab) + 170px)}
-.rt{transform:translateZ(0);-webkit-transform:translateZ(0)}
-.rt .in{background:#14181e}
-body.kb .rt,body.kb nav.tabs{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes rtk{0%{box-shadow:0 0 0 0 rgba(196,242,74,.5)}35%{box-shadow:0 0 0 8px rgba(196,242,74,.3)}100%{box-shadow:0 6px 20px -10px rgba(0,0,0,.7)}}
+main{padding-bottom:calc(var(--sab) + 96px)}
+/* Keyboard open: hide only the bottom tab bar. The timer lives in the top header and always stays visible. */
+body.kb nav.tabs{opacity:0;visibility:hidden;pointer-events:none}
 </style>
 </head>
 <body>
+<div class="topstack" id="topstack">
 <header class="top" id="top"></header>
+<div class="rt" id="rt"><div class="in">
+  <button class="adj" id="rtM" aria-label="Minus 30 seconds">−</button>
+  <div class="tm"><b class="num" id="rtT">2:00</b><span id="rtL">Rest timer</span></div>
+  <button class="adj" id="rtP" aria-label="Plus 30 seconds">+</button>
+  <button class="go" id="rtG">Start</button>
+  <button class="rs" id="rtR" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/></svg></button>
+</div></div>
+</div>
 <main id="view"></main>
 <nav class="tabs" id="tabs">
   <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>Today</button>
@@ -217,13 +242,7 @@ body.kb .rt,body.kb nav.tabs{opacity:0;visibility:hidden;pointer-events:none}
   <button data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 16l4.5-5 3.5 3 6-7"/><path d="M15 7h4v4"/></svg>Progress</button>
   <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Setup</button>
 </nav>
-<div class="rt" id="rt"><div class="in">
-  <button class="adj" id="rtM" aria-label="Minus 30 seconds">−30</button>
-  <div class="tm"><b class="num" id="rtT">2:00</b><span id="rtL">Rest timer</span></div>
-  <button class="adj" id="rtP" aria-label="Plus 30 seconds">+30</button>
-  <button class="rs" id="rtR" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/></svg></button>
-  <button class="go" id="rtG">Start</button>
-</div></div>
+
 <div class="toast" id="toast"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
@@ -364,9 +383,9 @@ function pickDay(d){
 }
 function pickerHTML(sel){const td=new Date().getDay();
   return `<div class="dpick" role="tablist" aria-label="Routine day">${[1,2,3,4,5,6,0].map(d=>`<button class="dp ${S.schedule[d]?'lift':'rest'} ${d===sel?'on':''} ${d===td?'today':''}" data-pick="${d}" aria-label="${DAYS[d]} routine${S.schedule[d]?'':' (rest day)'}" aria-selected="${d===sel}">${DAYS[d][0]}<i></i></button>`).join('')}</div>`;}
-function todayTop(sel,right=''){const td=new Date().getDay();
-  const sub=DAYS[td]+(sel!==td?` · <span class="tagr">${DAYS[sel]} routine</span>`:'');
-  setTop(`<div class="tophead"><div><div class="sub">${sub}</div><h1>${fdate(today())}</h1></div>${right}</div>${pickerHTML(sel)}`,'col');}
+function todayTop(sel,right='<span id="topprs" class="topprs"></span>'){const td=new Date().getDay();
+  const sub=DAYS[td]+(sel!==td?` · <span class="tagr">${DAYS[sel]} routine</span>`:'')+(right||'');
+  setTop(`<div class="tophead"><div class="topl"><div class="sub">${sub}</div><h1>${fdate(today())}</h1></div></div>${pickerHTML(sel)}`,'col');}
 function render(){
   $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
   const v=$('#view');v.className='fade';void v.offsetWidth;
@@ -389,7 +408,7 @@ function renderToday(){
   }
   syncDraft(S.active);
   const s=S.active;pick=s.routine;
-  todayTop(s.routine,`<div class="topr"><span id="topprs"></span></div>`);
+  todayTop(s.routine);
   v.innerHTML=editorHTML(s,'active');
   bindEditor(v,s,'active');
 }
@@ -541,7 +560,7 @@ function bindHistItems(root){$$('[data-sid]',root).forEach(b=>b.onclick=()=>{vib
 function renderHistory(){
   const v=$('#view');
   if(sub){const s=(S.active&&S.active.id===sub)?S.active:S.sessions.find(x=>x.id===sub);if(!s){sub=null;return renderHistory();}
-    setTop(`<button class="back" id="bk">${I.back}History</button><div class="sub" id="topprs"></div>`);$('#bk').onclick=()=>go('history');
+    setTop(`<div class="hdet"><button class="back" id="bk">${I.back}History</button><span class="sub" id="topprs"></span></div>`);$('#bk').onclick=()=>go('history');
     v.innerHTML=`<div style="margin:0 4px 12px"><div style="font-size:26px;font-weight:800;letter-spacing:-.02em">${fdate(s.date,{wd:1,y:1})}</div>${rtag(s)?`<div class="tagr" style="font-weight:700">${DAYS[s.routine]} routine</div>`:''}</div>`+editorHTML(s,'edit');
     const box=document.createElement('div');box.innerHTML='';bindEditor(v,s,'edit');return;}
   setTop(`<div><div class="sub">${S.sessions.length} session${S.sessions.length===1?'':'s'}</div><h1>History</h1></div>`);
@@ -570,7 +589,7 @@ function allExIds(){const ids=S.exercises.map(e=>({id:e.id,name:e.name}));const 
 function renderProgress(){
   const v=$('#view');const ids=allExIds();
   if(!progEx||!ids.some(x=>x.id===progEx))progEx=(ids.find(x=>exSeries(x.id).length)||ids[0]||{}).id;
-  setTop(`<div><div class="sub">Lbs · Epley est. 1RM</div><h1>Progress</h1></div>`);
+  setTop(`<div><div class="sub">Est. 1RM · lbs</div><h1>Progress</h1></div>`);
   const cur=ids.find(x=>x.id===progEx);const ser=progEx?exSeries(progEx):[];
   let h=`<div class="scroller" id="exsc">${ids.map(x=>`<button class="pill ${x.id===progEx?'on':''}" data-ex="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`;
   if(!ser.length){h+=`<div class="card empty">${I.chart}<div style="font-weight:700;color:var(--text);font-size:18px">No data for ${esc(cur?cur.name:'this exercise')} yet</div><div>Log a few sessions to see your trend.</div></div>`;}
@@ -617,7 +636,7 @@ function chartSVG(ser){
 /* ---------- settings ---------- */
 function renderSettings(){
   const v=$('#view');
-  setTop(`<div><div class="sub">Exercises · schedule · data</div><h1>Setup</h1></div>`);
+  setTop(`<div><div class="sub">Exercises</div><h1>Setup</h1></div>`);
   const order=[1,2,3,4,5,6,0];
   v.innerHTML=`<div class="card"><div class="row between" style="margin-bottom:12px"><div class="label">Exercises (in order)</div><span class="dim" style="font-size:12px">tap a name to rename</span></div>
     <div id="exlist">${S.exercises.map((e,i)=>`<div class="exrow"><input class="inp" data-ren="${e.id}" value="${esc(e.name)}" enterkeyhint="done">
@@ -627,7 +646,9 @@ function renderSettings(){
     <div class="muted" style="font-size:13px;margin-top:10px">Rest days show a recovery screen with an option to log anyway.</div></div>
    <div class="card" id="sndcard"><div class="row between"><div><div class="label">Rest timer sound</div><div class="muted" style="font-size:13px;margin-top:4px">Beep when the timer reaches 2:00, and when rest is over.</div></div>
       <button class="sw ${soundOn()?'on':''}" id="sndtog" role="switch" aria-checked="${soundOn()}" aria-label="Timer sound"><i></i></button></div>
-    <button class="btn block" id="sndtest" style="margin-top:12px">Test sound</button></div>
+    <button class="btn block" id="sndtest" style="margin-top:12px">Test sound</button>
+    <div class="row between" id="silrow" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)"><div style="padding-right:10px"><div class="label">Play on silent (iPhone)</div><div class="muted" style="font-size:13px;margin-top:4px">Off: the chime plays over Spotify without stopping it, but an iPhone on silent mutes it. On: heard even on silent, but Spotify pauses.</div></div>
+      <button class="sw ${silentOk()?'on':''}" id="siltog" role="switch" aria-checked="${silentOk()}" aria-label="Play on silent"><i></i></button></div></div>
    <div class="card"><div class="label" style="margin-bottom:10px">Backup</div>
     <div class="row"><button class="btn block" id="exjson">Export JSON</button><button class="btn block" id="excsv">Export CSV</button></div>
     <button class="btn block" id="imjson" style="margin-top:8px">Import JSON backup</button>
@@ -638,6 +659,7 @@ function renderSettings(){
     for(const s of S.sessions)for(const en of s.entries)if(en.exId===ex.id)en.name=nm;save();toast('Renamed');}};
   v.onclick=e=>{const t=e.target.closest('button');if(!t)return;
     if(t.id==='sndtog'){vib();S.sound=soundOn()?false:true;save();t.classList.toggle('on',soundOn());t.setAttribute('aria-checked',soundOn());if(soundOn())window.__liftSound&&window.__liftSound.test();return;}
+    if(t.id==='siltog'){vib();S.silentOk=!silentOk();save();t.classList.toggle('on',silentOk());t.setAttribute('aria-checked',silentOk());if(soundOn())window.__liftSound&&window.__liftSound.test();return;}
     if(t.id==='sndtest'){vib();window.__liftSound&&window.__liftSound.unlock();window.__liftSound&&window.__liftSound.test();toast(soundOn()?'Playing test sound':'Sound is off — turn it on to hear it');return;}
     if(t.dataset.mv){vib();const[i,d]=t.dataset.mv.split(':').map(Number);const a=S.exercises;[a[i],a[i+d]]=[a[i+d],a[i]];save();renderSettings();}
     if(t.dataset.rm){const ex=S.exercises.find(x=>x.id===t.dataset.rm);if(confirm(`Remove "${ex.name}" from the list? Past history is kept.`)){S.exercises=S.exercises.filter(x=>x!==ex);save();renderSettings();}}
@@ -706,10 +728,11 @@ window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='v
 
 /* ---------- timer sounds: warm chime that plays over other music (e.g. Spotify) without stopping it ----------
    iPhone/iPad (Safari + Audio Session API, iOS 16.4+): play through Web Audio with
-     navigator.audioSession.type = 'transient'. In WebKit 'transient' maps to the iOS "ambient"
-     category, which mixes with other audio, so Spotify keeps playing and never needs a play tap.
-     (iOS gives web pages no way to duck other apps: 'playback' pauses them, 'transient-solo' maps
-     to solo-ambient, which also interrupts them. 'transient' obeys the silent switch.)
+     navigator.audioSession.type = 'ambient' (same as 'transient': WebKit maps both to the iOS
+     "ambient" category, which mixes with other audio, so Spotify keeps playing and never needs a play tap).
+     iOS limit: the ambient category is silenced by the Ring/Silent switch. Only the 'playback' category
+     ignores the silent switch, and 'playback' pauses other apps' audio. So Setup has an optional
+     "Play on silent" switch that uses 'playback' for the chime (audible on silent, but pauses Spotify).
      Web Audio is used on iOS because an <audio> element can't start later without having been
      played during a tap, and playing it on the tap would stop Spotify at the start of the rest.
    Android / others: play the chime through an <audio> element (generated WAV, < 5 s). Chrome on
@@ -718,29 +741,30 @@ window.addEventListener('visibilitychange',()=>{if(document.visibilityState==='v
      The element is never played during the unlock tap, so Spotify keeps playing through the rest.
    Fallback: Web Audio. ---------- */
 function soundOn(){return S.sound!==false;}
+function silentOk(){return S.silentOk===true;} // iPhone: use 'playback' so the chime is heard with the silent switch on (pauses other music)
 const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const HAS_SESSION=!!(navigator.audioSession&&'type' in navigator.audioSession);
 let LAC=null;
 function setSession(t){try{if(HAS_SESSION)navigator.audioSession.type=t;}catch(e){}}
-function lac(){try{if(!LAC){const C=window.AudioContext||window.webkitAudioContext;if(C)LAC=new C();}if(LAC&&LAC.state==='suspended')LAC.resume();
+function lac(){try{if(!LAC){const C=window.AudioContext||window.webkitAudioContext;if(C)LAC=new C();}if(LAC&&LAC.state!=='running'&&LAC.state!=='closed')LAC.resume();
   if(LAC){const b=LAC.createBuffer(1,1,22050),s=LAC.createBufferSource();s.buffer=b;s.connect(LAC.destination);s.start(0);}}catch(e){}return LAC;}
 // unlock iPhone audio on the first tap anywhere (Web Audio only: does not touch other music)
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!LAC||LAC.state!=='running')lac();},{capture:true,passive:true}));
 
 // chime: [start s, freq Hz] gentle rising C5 - E5 - G5 bell notes, soft attack, smooth decay (~1.7 s)
 const CHIME=[[0,523.25],[.32,659.25],[.64,783.99]];
-const CHIME_LEN=1.7,NOTE_LEN=1.06,ATTACK=.025,DECAY=.32;
+const CHIME_LEN=1.9,NOTE_LEN=1.24,ATTACK=.02,DECAY=.46;
 function alarmSample(t){
   let v=0;
   for(const [o,f] of CHIME){const x=t-o;if(x<0||x>NOTE_LEN)continue;
     const env=(x<ATTACK?Math.sin(Math.PI/2*x/ATTACK):Math.exp(-(x-ATTACK)/DECAY))*Math.min(1,(NOTE_LEN-x)/.08);
     const ph=2*Math.PI*f*x;
     // fundamental plus a soft octave and a quiet bell partial that fades quickly
-    v+=env*(Math.sin(ph)+.18*Math.sin(2*ph))+env*env*.06*Math.sin(2.76*ph);}
-  return v;}
+    v+=env*(Math.sin(ph)+.30*Math.sin(2*ph)+.14*Math.sin(ph/2))+env*env*.06*Math.sin(2.76*ph);}
+  return Math.tanh(1.5*v);}
 function alarmPCM(sr){const n=Math.ceil(CHIME_LEN*sr),out=new Float32Array(n);let pk=0;
   for(let i=0;i<n;i++){out[i]=alarmSample(i/sr);pk=Math.max(pk,Math.abs(out[i]));}
-  const g=pk?0.9/pk:1;for(let i=0;i<n;i++)out[i]*=g;return out;}
+  const g=pk?0.97/pk:1;for(let i=0;i<n;i++)out[i]*=g;return out;}
 let alarmURL=null,alarmEl=null,alarmBuf=null;
 function alarmWavURL(){if(alarmURL)return alarmURL;const sr=44100,pcm=alarmPCM(sr),n=pcm.length;
   const buf=new ArrayBuffer(44+n*2),dv=new DataView(buf),ws=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
@@ -749,13 +773,30 @@ function alarmWavURL(){if(alarmURL)return alarmURL;const sr=44100,pcm=alarmPCM(s
   for(let i=0;i<n;i++)dv.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,pcm[i]))*32767),true);
   alarmURL=URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));return alarmURL;}
 const LOG=window.__liftSoundLog=[];
+let releaseT=null;
 function playWebAudioAlarm(){
   try{const ac=lac();if(!ac)return false;
-    if(!alarmBuf||alarmBuf.sampleRate!==ac.sampleRate){alarmBuf=ac.createBuffer(1,Math.ceil(CHIME_LEN*ac.sampleRate),ac.sampleRate);alarmBuf.getChannelData(0).set(alarmPCM(ac.sampleRate));}
-    if(IS_IOS)setSession('transient'); // mix with other audio; never 'playback' (that pauses Spotify)
-    const s=ac.createBufferSource();s.buffer=alarmBuf;s.connect(ac.destination);
-    s.start(ac.currentTime+.02);
-    LOG.push({path:IS_IOS&&HAS_SESSION?'webaudio+transient-session':'webaudio',session:HAS_SESSION?navigator.audioSession.type:null});
+    const force=IS_IOS&&silentOk();
+    if(IS_IOS){clearTimeout(releaseT);setSession(force?'playback':'ambient');} // ambient: mix with Spotify; playback: heard on silent, pauses Spotify
+    const fire=ctx=>{
+      try{
+        if(!alarmBuf||alarmBuf.sampleRate!==ctx.sampleRate){alarmBuf=ctx.createBuffer(1,Math.ceil(CHIME_LEN*ctx.sampleRate),ctx.sampleRate);alarmBuf.getChannelData(0).set(alarmPCM(ctx.sampleRate));}
+        const src=ctx.createBufferSource();src.buffer=alarmBuf;src.connect(ctx.destination);
+        src.start(ctx.currentTime+.02);
+        LOG.push({path:IS_IOS&&HAS_SESSION?(force?'webaudio+playback-session':'webaudio+ambient-session'):'webaudio',session:HAS_SESSION?navigator.audioSession.type:null,state:ctx.state});
+        if(force)releaseT=setTimeout(()=>setSession('ambient'),(CHIME_LEN+.6)*1000); // back to mixing afterwards
+      }catch(e){LOG.push({path:'webaudio-error',err:String(e)});}};
+    if(ac.state==='running'){fire(ac);return true;}
+    // suspended or interrupted (e.g. after 2 min idle / other audio): wait for resume before scheduling;
+    // if it will not resume, use a fresh context.
+    let done=false;
+    const go=()=>{if(done)return;done=true;
+      if(ac.state==='running'){fire(ac);return;}
+      try{const C=window.AudioContext||window.webkitAudioContext;const nc=new C();LAC=nc;alarmBuf=null;
+        LOG.push({path:'new-context',prev:ac.state});
+        const q=nc.resume();if(q&&q.then)q.then(()=>fire(nc),()=>fire(nc));else fire(nc);}catch(e){fire(ac);}};
+    try{const p=ac.resume();if(p&&p.then)p.then(go,go);else setTimeout(go,60);}catch(e){go();}
+    setTimeout(go,400);
     return true;}catch(e){return false;}}
 function playMediaAlarm(){
   try{if(!alarmEl){alarmEl=new Audio();alarmEl.preload='auto';alarmEl.setAttribute('playsinline','');alarmEl.src=alarmWavURL();}
